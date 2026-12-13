@@ -3,8 +3,8 @@
 
 Usage:
     python3 scripts/check_version_consistency.py
-    python3 scripts/check_version_consistency.py --tag v3.1.0
-    python3 scripts/check_version_consistency.py --tag v3.1.0 --print-notes
+    python3 scripts/check_version_consistency.py --tag 1.0.0
+    python3 scripts/check_version_consistency.py --tag 1.0.0 --print-notes
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ SEMVER_RE = re.compile(
     r"(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$"
 )
 TAG_RE = re.compile(
-    r"^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+    r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
     r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$"
 )
 SECTION_HEADER_RE = re.compile(r"^## \[([^\]]+)\](?: - (\d{4}-\d{2}-\d{2}))?\s*$")
@@ -131,10 +131,10 @@ def check_consistency(
 
     if not TAG_RE.match(tag):
         raise ValidationError(
-            f"Release tag must match vX.Y.Z (optional -prerelease), got: {tag!r}"
+            f"Release tag must match X.Y.Z (optional -prerelease, no 'v' prefix), got: {tag!r}"
         )
 
-    expected_version = tag[1:]
+    expected_version = tag
     if pkg_version != "0.0.0" and pkg_version != expected_version:
         raise ValidationError(
             f"package.json version ({pkg_version}) does not match tag ({expected_version})"
@@ -173,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--tag",
         default=None,
-        help="Release tag to validate (e.g. v3.1.0). Defaults to GitHub Actions tag env if set.",
+        help="Release tag to validate (e.g. 1.0.0). Defaults to GitHub Actions tag env if set.",
     )
     parser.add_argument(
         "--print-notes",

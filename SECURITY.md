@@ -4,10 +4,10 @@
 
 Security fixes are provided for the latest tagged release on `main`.
 
-| Version               | Supported |
-| --------------------- | --------- |
-| Latest `v1.x` release | Yes       |
-| `< 1.0.0`             | No        |
+| Version              | Supported |
+| -------------------- | --------- |
+| Latest `1.x` release | Yes       |
+| `< 1.0.0`            | No        |
 
 ## Reporting a Vulnerability
 

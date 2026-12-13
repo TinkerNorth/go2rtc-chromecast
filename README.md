@@ -176,7 +176,7 @@ npm start
 
 ## Releases
 
-Releases are cut strictly from semantic version tags (`vX.Y.Z`) matching an entry in [`CHANGELOG.md`](CHANGELOG.md). Pushing a release tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which:
+Releases are cut strictly from semantic version tags (`X.Y.Z`) matching an entry in [`CHANGELOG.md`](CHANGELOG.md). Pushing a release tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which:
 
 1. Runs the shared TinkerNorth security gates (`_security.yml`) with 40-character SHA-pinned actions.
 2. Verifies tag and `CHANGELOG.md` consistency.

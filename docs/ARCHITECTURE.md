@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the module boundaries, Home Assistant token-gated proxy dataflow, runtime invariants, and four-tier verification pyramid of `go2rtc-chromecast` (`v1.x`).
+This document describes the module boundaries, Home Assistant token-gated proxy dataflow, runtime invariants, and four-tier verification pyramid of `go2rtc-chromecast` (`1.x`).
 
 ## High-Level Design
 

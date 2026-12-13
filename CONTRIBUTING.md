@@ -73,10 +73,10 @@ Installing git hooks configures `core.hooksPath=.githooks`, running Prettier, ES
 ## Cutting a Release (Maintainers)
 
 1. Move entries from `## [Unreleased]` into `## [X.Y.Z] - YYYY-MM-DD` in `CHANGELOG.md` and merge to `main`.
-2. Verify `python3 scripts/check_version_consistency.py --tag vX.Y.Z` passes cleanly.
+2. Verify `python3 scripts/check_version_consistency.py --tag X.Y.Z` passes cleanly.
 3. Create and push an annotated tag:
     ```sh
-    git tag -a vX.Y.Z -m "Release vX.Y.Z"
-    git push origin vX.Y.Z
+    git tag -a X.Y.Z -m "Release X.Y.Z"
+    git push origin X.Y.Z
     ```
 4. GitHub Actions (`.github/workflows/release.yml`) automatically verifies security gates, runs Home Assistant and Vitest/Playwright verification suites, builds the version-stamped bundle, deploys `dist/` to GitHub Pages, and publishes the GitHub Release with archive, CycloneDX SBOM, and `SHA256SUMS.txt`.

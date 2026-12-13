@@ -50,20 +50,20 @@ class CheckVersionConsistencyTest(unittest.TestCase):
 
     def test_valid_tag_returns_extracted_notes(self) -> None:
         changelog, pkg = self._write_fixture()
-        notes = checker.check_consistency(changelog, pkg, tag="v2.0.0")
+        notes = checker.check_consistency(changelog, pkg, tag="2.0.0")
         self.assertIsNotNone(notes)
         self.assertIn("Tag-based GitHub Release", notes or "")
         self.assertIn("Eliminated black-screen", notes or "")
 
     def test_stamped_package_json_matching_tag_passes(self) -> None:
         changelog, pkg = self._write_fixture(package_version="2.0.0")
-        notes = checker.check_consistency(changelog, pkg, tag="v2.0.0")
+        notes = checker.check_consistency(changelog, pkg, tag="2.0.0")
         self.assertIn("Tag-based GitHub Release", notes or "")
 
     def test_stamped_package_json_mismatching_tag_fails(self) -> None:
         changelog, pkg = self._write_fixture(package_version="1.9.9")
         with self.assertRaisesRegex(checker.ValidationError, "does not match tag"):
-            checker.check_consistency(changelog, pkg, tag="v2.0.0")
+            checker.check_consistency(changelog, pkg, tag="2.0.0")
 
     def test_missing_unreleased_heading_fails(self) -> None:
         changelog, pkg = self._write_fixture(
@@ -95,12 +95,12 @@ class CheckVersionConsistencyTest(unittest.TestCase):
     def test_invalid_tag_format_fails(self) -> None:
         changelog, pkg = self._write_fixture()
         with self.assertRaisesRegex(checker.ValidationError, "Release tag must match"):
-            checker.check_consistency(changelog, pkg, tag="2.0.0")
+            checker.check_consistency(changelog, pkg, tag="v2.0.0")
 
     def test_tag_missing_from_changelog_fails(self) -> None:
         changelog, pkg = self._write_fixture()
         with self.assertRaisesRegex(checker.ValidationError, "missing"):
-            checker.check_consistency(changelog, pkg, tag="v9.9.9")
+            checker.check_consistency(changelog, pkg, tag="9.9.9")
 
     def test_cli_print_notes_requires_tag(self) -> None:
         changelog, pkg = self._write_fixture()
@@ -120,8 +120,8 @@ class CheckVersionConsistencyTest(unittest.TestCase):
         changelog, pkg = self._write_fixture()
         env = {
             "GITHUB_REF_TYPE": "tag",
-            "GITHUB_REF_NAME": "v2.0.0",
-            "GITHUB_REF": "refs/tags/v2.0.0",
+            "GITHUB_REF_NAME": "2.0.0",
+            "GITHUB_REF": "refs/tags/2.0.0",
         }
         with mock.patch.dict(os.environ, env, clear=True):
             exit_code = checker.main(
