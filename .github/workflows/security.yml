@@ -1,0 +1,30 @@
+name: Security
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  schedule:
+    # Weekly Monday 06:00 UTC to catch newly published CVEs in pinned dependencies.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  security:
+    name: Security
+    uses: ./.github/workflows/_security.yml
+    with:
+      osv_scan_paths: '.'
+      gitleaks_config: '.gitleaks.toml'
+      dependency_review_enabled: true

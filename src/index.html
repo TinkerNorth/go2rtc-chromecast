@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>go2rtc Cast Receiver</title>
+        <link rel="icon" href="./favicon.ico" />
+        <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+        <script type="module" src="./main.ts"></script>
+    </head>
+    <body class="waiting">
+        <div id="waiting-screen" class="waitingScreen">
+            <div class="waitingBackdrop"></div>
+            <div id="waiting-clock" class="waitingClock"></div>
+            <div class="waitingBrand">
+                <img
+                    id="waiting-logo"
+                    class="waitingLogo"
+                    src="./img/logo.svg"
+                    alt="go2rtc Cast"
+                />
+                <div class="waitingCopy">
+                    <div class="waitingTitle">go2rtc Cast</div>
+                    <div class="waitingSubtitle">
+                        Ready to cast live cameras
+                    </div>
+                </div>
+            </div>
+            <div class="waitingFooter">TinkerNorth • CAF v3</div>
+        </div>
+
+        <main id="stage" class="stage d-none">
+            <img id="snapshot-layer" class="stageLayer snapshotLayer" alt="" />
+            <video
+                id="live-video"
+                class="stageLayer liveVideo"
+                playsinline
+                autoplay
+            ></video>
+            <img id="mjpeg-view" class="stageLayer mjpegView" alt="" />
+        </main>
+
+        <header id="hud-top" class="hudTop d-none">
+            <div class="hudLeft">
+                <div id="camera-title" class="cameraTitle"></div>
+                <div id="camera-subtitle" class="cameraSubtitle d-none"></div>
+            </div>
+            <div class="hudRight">
+                <div
+                    id="status-badge"
+                    class="statusBadge d-none"
+                    data-tone="idle"
+                ></div>
+                <div id="countdown-badge" class="countdownBadge d-none"></div>
+            </div>
+        </header>
+
+        <aside id="stats-overlay" class="statsOverlay d-none"></aside>
+        <div id="error-toast" class="errorToast d-none" role="status"></div>
+    </body>
+</html>

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>go2rtc Cast Setup • TinkerNorth</title>
+        <link rel="icon" href="./favicon.ico" />
+        <script type="module" src="./setup.ts"></script>
+    </head>
+    <body>
+        <div class="page">
+            <header class="hero">
+                <div class="heroBrand">
+                    <img
+                        class="heroLogo"
+                        src="./img/logo.svg"
+                        alt="go2rtc Cast"
+                    />
+                    <div>
+                        <h1>go2rtc Cast Setup Helper</h1>
+                        <p class="heroLead">
+                            Generate Home Assistant automation YAML and verify
+                            your go2rtc WebSocket handshake directly in the
+                            browser. Zero tracking, zero telemetry, and zero
+                            credential storage.
+                        </p>
+                    </div>
+                </div>
+            </header>
+
+            <main class="grid">
+                <section class="card" aria-labelledby="receiver-url-heading">
+                    <h2 id="receiver-url-heading">1. Cast Receiver URL</h2>
+                    <p class="hint">
+                        Register this hosted HTTPS URL in the Google Cast SDK
+                        Developer Console (or point the Home Assistant
+                        <code>go2rtc_cast</code> integration to your Custom
+                        Receiver App ID).
+                    </p>
+                    <div class="copyRow">
+                        <code id="receiver-url" class="codePill"
+                            >https://go2rtc-cast.tinkernorth.com/</code
+                        >
+                        <button
+                            id="copy-receiver-url-btn"
+                            class="button primary"
+                            type="button"
+                        >
+                            Copy URL
+                        </button>
+                        <span
+                            id="copy-receiver-url-status"
+                            class="copyStatus"
+                            aria-live="polite"
+                        ></span>
+                    </div>
+                </section>
+
+                <section class="card" aria-labelledby="yaml-heading">
+                    <h2 id="yaml-heading">2. Home Assistant YAML Generator</h2>
+                    <div class="formGrid">
+                        <label class="field">
+                            <span>Media Player Entity ID</span>
+                            <input
+                                id="input-media-player"
+                                type="text"
+                                value="media_player.living_room_tv"
+                                autocomplete="off"
+                            />
+                        </label>
+                        <label class="field">
+                            <span>Camera Title</span>
+                            <input
+                                id="input-camera-title"
+                                type="text"
+                                value="Front Door"
+                                autocomplete="off"
+                            />
+                        </label>
+                        <label class="field">
+                            <span>go2rtc Stream Name</span>
+                            <input
+                                id="input-stream-name"
+                                type="text"
+                                value="front_door"
+                                autocomplete="off"
+                            />
+                        </label>
+                        <label class="field">
+                            <span
+                                >go2rtc Server URL (for Section 3
+                                Diagnostic)</span
+                            >
+                            <input
+                                id="input-go2rtc-url"
+                                type="url"
+                                value="https://go2rtc.example.com"
+                                placeholder="https://go2rtc.example.com"
+                                autocomplete="off"
+                            />
+                        </label>
+                        <label class="field fieldWide">
+                            <span>Snapshot Camera Entity (Optional)</span>
+                            <input
+                                id="input-camera-entity"
+                                type="text"
+                                value="camera.front_door"
+                                placeholder="camera.front_door"
+                                autocomplete="off"
+                            />
+                        </label>
+                        <label class="field">
+                            <span>Preferred Mode</span>
+                            <select id="input-mode">
+                                <option value="mse" selected>
+                                    MSE (Recommended for Cast)
+                                </option>
+                                <option value="webrtc">WebRTC (UDP)</option>
+                                <option value="webrtc/tcp">
+                                    WebRTC (TCP only)
+                                </option>
+                                <option value="mjpeg">MJPEG</option>
+                                <option value="snapshot">Snapshot only</option>
+                            </select>
+                        </label>
+                        <label class="field">
+                            <span>Auto-Close (Seconds, 0 = Off)</span>
+                            <input
+                                id="input-auto-close"
+                                type="number"
+                                min="0"
+                                step="5"
+                                value="45"
+                            />
+                        </label>
+                    </div>
+
+                    <div class="checkboxRow">
+                        <label class="checkbox">
+                            <input id="input-muted" type="checkbox" />
+                            <span>Start muted</span>
+                        </label>
+                        <label class="checkbox">
+                            <input id="input-show-stats" type="checkbox" />
+                            <span>Show live telemetry HUD</span>
+                        </label>
+                    </div>
+
+                    <div class="outputHeader">
+                        <h3>Generated Automation YAML</h3>
+                        <div class="copyActions">
+                            <button
+                                id="copy-yaml-btn"
+                                class="button secondary"
+                                type="button"
+                            >
+                                Copy YAML
+                            </button>
+                            <span
+                                id="copy-yaml-status"
+                                class="copyStatus"
+                                aria-live="polite"
+                            ></span>
+                        </div>
+                    </div>
+                    <pre class="yamlBlock"><code id="yaml-output"></code></pre>
+                </section>
+
+                <section class="card" aria-labelledby="diagnostic-heading">
+                    <h2 id="diagnostic-heading">
+                        3. Live go2rtc WebSocket Diagnostic
+                    </h2>
+                    <p class="hint">
+                        Runs a local browser-only MSE codec handshake directly
+                        against your go2rtc endpoint. Nothing is stored or sent
+                        to any third-party server.
+                    </p>
+                    <div class="diagnosticRow">
+                        <input
+                            id="diagnostic-ws-url"
+                            type="url"
+                            value="wss://go2rtc.example.com/api/ws?src=front_door"
+                            placeholder="wss://go2rtc.example.com/api/ws?src=front_door"
+                            autocomplete="off"
+                            aria-label="go2rtc WebSocket URL"
+                        />
+                        <button
+                            id="run-diagnostic-btn"
+                            class="button primary"
+                            type="button"
+                        >
+                            Test Handshake
+                        </button>
+                    </div>
+                    <div
+                        id="diagnostic-result"
+                        class="diagnosticResult"
+                        data-status="idle"
+                        role="status"
+                        aria-live="polite"
+                    >
+                        Enter a reachable ws:// or wss:// go2rtc stream URL and
+                        click Test Handshake.
+                    </div>
+                </section>
+            </main>
+
+            <footer class="footer">
+                <span
+                    >Maintained by TinkerNorth • Open Source
+                    (GPL-2.0-or-later)</span
+                >
+                <a
+                    href="https://github.com/TinkerNorth/go2rtc-chromecast"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >GitHub Repository</a
+                >
+            </footer>
+        </div>
+    </body>
+</html>

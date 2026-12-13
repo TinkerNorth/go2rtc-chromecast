@@ -1,0 +1,25 @@
+# gitleaks configuration for go2rtc-chromecast.
+#
+# Default rule set is inherited from gitleaks 8.x. The allowlist below
+# suppresses reviewed non-secret fixtures and license text so any real
+# finding stands out immediately.
+#
+# Reference: https://github.com/gitleaks/gitleaks#configuration
+
+title = "go2rtc-chromecast gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist for reviewed non-secret fixtures in go2rtc-chromecast."
+paths = [
+    '''LICENSE\.md''',
+    '''package-lock\.json''',
+]
+
+regexes = [
+    # Synthetic token literals used in unit and Playwright E2E fixtures.
+    '''token-[0-9a-z-]+''',
+    '''e2e-token''',
+]

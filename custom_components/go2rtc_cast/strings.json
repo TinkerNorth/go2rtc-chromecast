@@ -1,0 +1,91 @@
+{
+    "config": {
+        "step": {
+            "user": {
+                "title": "Configure go2rtc Cast",
+                "description": "Connect your Google Cast receiver application to go2rtc or Frigate through Home Assistant's authenticated proxy.",
+                "data": {
+                    "app_id": "Google Cast Receiver App ID",
+                    "upstream_type": "Upstream mode",
+                    "go2rtc_url": "go2rtc / Frigate base URL",
+                    "external_url": "External Home Assistant URL (optional)",
+                    "allowed_origins": "Allowed receiver origins",
+                    "token_ttl": "Signed token TTL (seconds)",
+                    "default_modes": "Default streaming modes",
+                    "username": "Upstream username (optional)",
+                    "password": "Upstream password (optional)"
+                },
+                "data_description": {
+                    "app_id": "Custom Web Receiver Application ID registered in the Google Cast SDK Developer Console.",
+                    "upstream_type": "Use go2rtc directly or proxy through Frigate's authenticated live MSE endpoint.",
+                    "go2rtc_url": "Base HTTP/HTTPS URL of go2rtc (for example http://127.0.0.1:1984). Leave blank in Frigate mode to use the Frigate integration URL.",
+                    "external_url": "HTTPS base URL Chromecasts connect back to. Leave blank to use Home Assistant's external URL.",
+                    "allowed_origins": "Comma-separated list of exact allowed receiver origins.",
+                    "token_ttl": "Lifetime of short-lived HMAC-SHA256 proxy tokens (15 to 3600 seconds).",
+                    "default_modes": "Comma-separated fallback order using mse, webrtc, webrtc/tcp, mjpeg, and snapshot.",
+                    "username": "Optional HTTP Basic Auth username for go2rtc.",
+                    "password": "Optional HTTP Basic Auth password for go2rtc."
+                }
+            }
+        },
+        "error": {
+            "invalid_app_id": "Enter a valid Google Cast Receiver Application ID.",
+            "invalid_upstream_type": "Select a valid upstream mode (go2rtc or frigate).",
+            "invalid_go2rtc_url": "Enter a valid HTTP or HTTPS base URL without credentials or query parameters.",
+            "invalid_external_url": "Enter a valid HTTP or HTTPS external URL without credentials or query parameters.",
+            "invalid_allowed_origins": "Enter one or more valid HTTP/HTTPS origins (scheme, host, and optional port only).",
+            "invalid_token_ttl": "Token TTL must be an integer between 15 and 3600 seconds.",
+            "invalid_default_modes": "Enter one or more valid modes from: mse, webrtc, webrtc/tcp, mjpeg, snapshot."
+        },
+        "abort": {
+            "already_configured": "go2rtc Cast is already configured."
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "go2rtc Cast Options",
+                "description": "Update go2rtc Cast receiver and proxy settings.",
+                "data": {
+                    "app_id": "Google Cast Receiver App ID",
+                    "upstream_type": "Upstream mode",
+                    "go2rtc_url": "go2rtc / Frigate base URL",
+                    "external_url": "External Home Assistant URL (optional)",
+                    "allowed_origins": "Allowed receiver origins",
+                    "token_ttl": "Signed token TTL (seconds)",
+                    "default_modes": "Default streaming modes",
+                    "username": "Upstream username (optional)",
+                    "password": "Upstream password (optional)"
+                },
+                "data_description": {
+                    "app_id": "Custom Web Receiver Application ID registered in the Google Cast SDK Developer Console.",
+                    "upstream_type": "Use go2rtc directly or proxy through Frigate's authenticated live MSE endpoint.",
+                    "go2rtc_url": "Base HTTP/HTTPS URL of go2rtc (for example http://127.0.0.1:1984). Clear this field in Frigate mode to auto-discover the Frigate integration URL.",
+                    "external_url": "HTTPS base URL Chromecasts connect back to. Clear to fall back to Home Assistant's external URL.",
+                    "allowed_origins": "Comma-separated list of exact allowed receiver origins.",
+                    "token_ttl": "Lifetime of short-lived HMAC-SHA256 proxy tokens (15 to 3600 seconds).",
+                    "default_modes": "Comma-separated fallback order using mse, webrtc, webrtc/tcp, mjpeg, and snapshot.",
+                    "username": "Optional HTTP Basic Auth username for go2rtc. Clear to disable Basic Auth.",
+                    "password": "Optional HTTP Basic Auth password for go2rtc. Clear to disable Basic Auth."
+                }
+            }
+        },
+        "error": {
+            "invalid_app_id": "Enter a valid Google Cast Receiver Application ID.",
+            "invalid_upstream_type": "Select a valid upstream mode (go2rtc or frigate).",
+            "invalid_go2rtc_url": "Enter a valid HTTP or HTTPS base URL without credentials or query parameters.",
+            "invalid_external_url": "Enter a valid HTTP or HTTPS external URL without credentials or query parameters.",
+            "invalid_allowed_origins": "Enter one or more valid HTTP/HTTPS origins (scheme, host, and optional port only).",
+            "invalid_token_ttl": "Token TTL must be an integer between 15 and 3600 seconds.",
+            "invalid_default_modes": "Enter one or more valid modes from: mse, webrtc, webrtc/tcp, mjpeg, snapshot."
+        }
+    },
+    "selector": {
+        "upstream_type": {
+            "options": {
+                "go2rtc": "go2rtc (direct HTTP API)",
+                "frigate": "Frigate (authenticated MSE + JWT)"
+            }
+        }
+    }
+}

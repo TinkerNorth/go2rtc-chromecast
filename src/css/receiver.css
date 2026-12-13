@@ -1,0 +1,325 @@
+html,
+body {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #000;
+    color: #f1f5f9;
+    font-family:
+        system-ui,
+        -apple-system,
+        'Segoe UI',
+        Roboto,
+        Helvetica,
+        Arial,
+        sans-serif;
+}
+
+.d-none {
+    display: none !important;
+}
+
+.waitingScreen {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 4.5% 5.5%;
+    box-sizing: border-box;
+    background: radial-gradient(
+        circle at 20% 20%,
+        rgb(14 165 233 / 24%) 0%,
+        rgb(15 23 42 / 94%) 48%,
+        #020617 100%
+    );
+}
+
+.waitingBackdrop {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        135deg,
+        rgb(56 189 248 / 12%) 0%,
+        transparent 55%,
+        rgb(2 132 199 / 14%) 100%
+    );
+    pointer-events: none;
+}
+
+.waitingClock {
+    position: fixed;
+    top: 4.5%;
+    right: 5.5%;
+    z-index: 22;
+    font-size: 3.1vw;
+    font-weight: 300;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+    color: rgb(255 255 255 / 92%);
+    text-shadow: 0 2px 16px rgb(0 0 0 / 65%);
+}
+
+.waitingBrand {
+    position: relative;
+    z-index: 22;
+    display: flex;
+    align-items: center;
+    gap: 22px;
+}
+
+.waitingLogo {
+    width: 5.2vw;
+    min-width: 56px;
+    max-width: 96px;
+    height: auto;
+    filter: drop-shadow(0 8px 24px rgb(0 0 0 / 55%));
+}
+
+.waitingCopy {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.waitingTitle {
+    font-size: 2.8vw;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: #fff;
+    text-shadow: 0 2px 16px rgb(0 0 0 / 60%);
+}
+
+.waitingSubtitle {
+    font-size: 1.35vw;
+    font-weight: 400;
+    color: rgb(226 232 240 / 78%);
+}
+
+.waitingFooter {
+    position: fixed;
+    right: 5.5%;
+    bottom: 4.5%;
+    z-index: 22;
+    font-size: 1.05vw;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgb(148 163 184 / 80%);
+}
+
+.stage {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background-color: #000;
+}
+
+.stageLayer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    opacity: 0;
+    transition: opacity 220ms ease-in-out;
+    will-change: opacity;
+}
+
+.snapshotLayer {
+    z-index: 2;
+}
+
+.liveVideo {
+    z-index: 3;
+    background-color: transparent;
+}
+
+.mjpegView {
+    z-index: 3;
+}
+
+.stageLayer.isVisible {
+    opacity: 1;
+}
+
+.hudTop {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 30;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 3.2% 4.5% 5.5%;
+    background: linear-gradient(
+        to bottom,
+        rgb(2 6 23 / 84%) 0%,
+        rgb(2 6 23 / 44%) 52%,
+        transparent 100%
+    );
+    pointer-events: none;
+}
+
+.hudLeft {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.cameraTitle {
+    font-size: 2.2vw;
+    font-weight: 600;
+    color: #fff;
+    text-shadow: 0 2px 14px rgb(0 0 0 / 75%);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cameraSubtitle {
+    font-size: 1.2vw;
+    font-weight: 400;
+    color: rgb(226 232 240 / 84%);
+    text-shadow: 0 2px 10px rgb(0 0 0 / 70%);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hudRight {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.statusBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: rgb(15 23 42 / 78%);
+    border: 1px solid rgb(255 255 255 / 20%);
+    backdrop-filter: blur(10px);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #f8fafc;
+}
+
+.statusBadge::before {
+    content: '';
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background-color: #94a3b8;
+}
+
+.statusBadge[data-tone='live'] {
+    border-color: rgb(239 68 68 / 65%);
+    background: rgb(127 29 29 / 76%);
+}
+
+.statusBadge[data-tone='live']::before {
+    background-color: #ef4444;
+    box-shadow: 0 0 10px #ef4444;
+    animation: pulse-live 1.6s ease-in-out infinite;
+}
+
+.statusBadge[data-tone='connecting'],
+.statusBadge[data-tone='reconnecting'] {
+    border-color: rgb(245 158 11 / 60%);
+    background: rgb(120 53 15 / 74%);
+}
+
+.statusBadge[data-tone='connecting']::before,
+.statusBadge[data-tone='reconnecting']::before {
+    background-color: #f59e0b;
+}
+
+.statusBadge[data-tone='snapshot'] {
+    border-color: rgb(56 189 248 / 60%);
+    background: rgb(12 74 110 / 76%);
+}
+
+.statusBadge[data-tone='snapshot']::before {
+    background-color: #38bdf8;
+}
+
+.statusBadge[data-tone='error'] {
+    border-color: rgb(239 68 68 / 60%);
+    background: rgb(69 10 10 / 85%);
+}
+
+.statusBadge[data-tone='error']::before {
+    background-color: #f87171;
+}
+
+@keyframes pulse-live {
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.45;
+    }
+}
+
+.countdownBadge {
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: rgb(15 23 42 / 78%);
+    border: 1px solid rgb(255 255 255 / 20%);
+    backdrop-filter: blur(10px);
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #e2e8f0;
+}
+
+.statsOverlay {
+    position: fixed;
+    bottom: 4.2%;
+    left: 4.5%;
+    z-index: 40;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: rgb(2 6 23 / 82%);
+    border: 1px solid rgb(255 255 255 / 16%);
+    backdrop-filter: blur(12px);
+    color: #f1f5f9;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    white-space: pre-line;
+    pointer-events: none;
+}
+
+.errorToast {
+    position: fixed;
+    bottom: 4.5%;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 45;
+    max-width: 72vw;
+    padding: 12px 22px;
+    border-radius: 12px;
+    background: rgb(69 10 10 / 90%);
+    border: 1px solid rgb(239 68 68 / 65%);
+    backdrop-filter: blur(12px);
+    color: #fee2e2;
+    font-size: 16px;
+    font-weight: 500;
+    text-align: center;
+    box-shadow: 0 14px 36px rgb(0 0 0 / 55%);
+    pointer-events: none;
+}

@@ -1,0 +1,231 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*.[0-9]*.[0-9]*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to build and deploy (e.g. v1.0.0)'
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  gates:
+    name: Security gates
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/_security.yml
+    with:
+      osv_scan_paths: '.'
+      gitleaks_config: '.gitleaks.toml'
+      dependency_review_enabled: false
+
+  version-consistency:
+    name: Verify tag and CHANGELOG
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.resolve.outputs.version }}
+    steps:
+      - name: Resolve release tag
+        id: resolve
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG:-$REF_NAME}"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid release tag: $tag" >&2
+            exit 1
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.resolve.outputs.tag }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Validate CHANGELOG.md and version consistency
+        env:
+          RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
+        run: python3 scripts/check_version_consistency.py --tag "$RELEASE_TAG"
+
+  build-and-verify:
+    name: Build, verify, and package
+    needs:
+      - gates
+      - version-consistency
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.version-consistency.outputs.tag }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Stamp release version into package.json
+        env:
+          RELEASE_VERSION: ${{ needs.version-consistency.outputs.version }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            pkg.version = process.env.RELEASE_VERSION;
+            fs.writeFileSync("package.json", `${JSON.stringify(pkg, null, 4)}\n`);
+          '
+
+      - name: Run Home Assistant integration tests
+        run: python3 -m unittest discover -s tests/ha -p 'test_*.py' -v
+
+      - name: Check zero lint and type suppressions
+        run: python3 scripts/check_no_suppressions.py
+
+      - name: Run full check (format, lint, typecheck, coverage, build)
+        run: npm run check
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E suite
+        run: npm run test:e2e
+
+      - name: Package release archive, SBOM, and checksums
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.version-consistency.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.version-consistency.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          archive="go2rtc-chromecast-${RELEASE_VERSION}.zip"
+          sbom="go2rtc-chromecast-${RELEASE_VERSION}.cdx.json"
+
+          (cd dist && zip -qr "../release-assets/${archive}" .)
+          npm sbom --sbom-format=cyclonedx --omit=dev > "release-assets/${sbom}"
+          python3 scripts/check_version_consistency.py \
+            --tag "${RELEASE_TAG}" \
+            --print-notes > release-assets/RELEASE_NOTES.md
+
+          (
+            cd release-assets
+            sha256sum "${archive}" "${sbom}" > SHA256SUMS.txt
+          )
+
+      - name: Upload release assets artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: release-assets/
+          if-no-files-found: error
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist
+
+  deploy-pages:
+    name: Deploy Cast Receiver to GitHub Pages
+    needs:
+      - build-and-verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      pages: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  publish-release:
+    name: Publish GitHub Release
+    needs:
+      - version-consistency
+      - build-and-verify
+      - deploy-pages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Create and publish GitHub Release atomically
+        shell: bash
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.version-consistency.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.version-consistency.outputs.version }}
+        run: |
+          set -euo pipefail
+          archive="release-assets/go2rtc-chromecast-${RELEASE_VERSION}.zip"
+          sbom="release-assets/go2rtc-chromecast-${RELEASE_VERSION}.cdx.json"
+          checksums="release-assets/SHA256SUMS.txt"
+          notes="release-assets/RELEASE_NOTES.md"
+
+          prerelease_flags=()
+          if [[ "${RELEASE_TAG}" == *-* ]]; then
+            prerelease_flags=(--prerelease)
+          fi
+
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" "${archive}" "${sbom}" "${checksums}" --clobber
+            gh release edit "${RELEASE_TAG}" --title "${RELEASE_TAG}" --notes-file "${notes}" --draft=false
+          else
+            gh release create "${RELEASE_TAG}" \
+              "${archive}" "${sbom}" "${checksums}" \
+              --title "${RELEASE_TAG}" \
+              --notes-file "${notes}" \
+              --draft \
+              "${prerelease_flags[@]}"
+            gh release edit "${RELEASE_TAG}" --draft=false
+          fi

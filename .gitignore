@@ -1,0 +1,16 @@
+# ide
+.idea
+tags
+
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# npm/yarn
+node_modules
+dist
+coverage
+test-results
+playwright-report
+yarn-error.log

@@ -1,0 +1,36 @@
+#!/usr/bin/env sh
+set -eu
+
+echo "[pre-commit] Running formatting check..."
+npm run format:check
+
+echo "[pre-commit] Running ESLint (zero warnings)..."
+npm run lint:code
+
+echo "[pre-commit] Running TypeScript typecheck..."
+npm run lint:ts
+
+echo "[pre-commit] Running Stylelint..."
+npm run lint:css
+
+if [ -f scripts/check-action-pins.sh ]; then
+  echo "[pre-commit] Checking GitHub Actions SHA pins..."
+  sh scripts/check-action-pins.sh
+fi
+
+if [ -f scripts/security-allowlist.py ]; then
+  echo "[pre-commit] Validating security allowlist..."
+  python3 scripts/security-allowlist.py check
+fi
+
+if [ -f scripts/check_no_suppressions.py ]; then
+  echo "[pre-commit] Checking zero lint/type suppressions..."
+  python3 scripts/check_no_suppressions.py
+fi
+
+if [ -f scripts/check_version_consistency.py ]; then
+  echo "[pre-commit] Checking CHANGELOG.md and version consistency..."
+  python3 scripts/check_version_consistency.py
+fi
+
+echo "[pre-commit] All checks passed."

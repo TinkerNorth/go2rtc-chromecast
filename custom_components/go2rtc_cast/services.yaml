@@ -1,0 +1,131 @@
+cast:
+  name: Cast camera stream
+  description: Launch the go2rtc Cast receiver on one or more Chromecast devices using short-lived signed proxy tokens.
+  fields:
+    entity_id:
+      name: Cast media players
+      description: One or more Chromecast media_player entities to cast to.
+      required: true
+      example: media_player.living_room_tv
+      selector:
+        entity:
+          domain: media_player
+          multiple: true
+    stream:
+      name: Stream name
+      description: Stream identifier configured in go2rtc or Frigate.
+      required: true
+      example: front_door
+      selector:
+        text:
+    camera:
+      name: Snapshot camera entity
+      description: Optional Home Assistant camera entity used for JPEG snapshot fallback.
+      required: false
+      example: camera.front_door
+      selector:
+        entity:
+          domain: camera
+    title:
+      name: Title
+      description: Primary overlay title displayed on the TV.
+      required: false
+      example: Front Door
+      selector:
+        text:
+    subtitle:
+      name: Subtitle
+      description: Secondary overlay subtitle displayed on the TV.
+      required: false
+      example: Doorbell pressed
+      selector:
+        text:
+    modes:
+      name: Streaming modes
+      description: Comma-separated ordered fallback list of streaming modes (mse, webrtc, webrtc/tcp, mjpeg, snapshot).
+      required: false
+      default: mse,mjpeg,snapshot
+      example: mse,mjpeg,snapshot
+      selector:
+        text:
+    media:
+      name: Media tracks
+      description: Comma-separated media tracks requested from go2rtc (for example video,audio or video).
+      required: false
+      default: video,audio
+      example: video,audio
+      selector:
+        text:
+    muted:
+      name: Start muted
+      description: Mute stream audio on launch (defaults to false for audible doorbell streams).
+      required: false
+      default: false
+      selector:
+        boolean:
+    auto_close_sec:
+      name: Auto-close timeout
+      description: Seconds before the receiver closes itself automatically (0 disables auto-close).
+      required: false
+      default: 60
+      selector:
+        number:
+          min: 0
+          max: 3600
+          unit_of_measurement: s
+    show_stats:
+      name: Show debug stats
+      description: Display latency and codec diagnostic overlay on the receiver.
+      required: false
+      default: false
+      selector:
+        boolean:
+    only_if_idle:
+      name: Only cast if idle
+      description: Skip Chromecast devices actively playing another app, while still allowing camera switching on this receiver.
+      required: false
+      default: true
+      selector:
+        boolean:
+    app_id:
+      name: Cast Receiver App ID override
+      description: Optional Google Cast Receiver Application ID overriding the integration default.
+      required: false
+      example: '1234ABCD'
+      selector:
+        text:
+    ring_id:
+      name: Correlation ID
+      description: Optional correlation identifier echoed back by the receiver for overlapping events.
+      required: false
+      example: doorbell-front-01
+      selector:
+        text:
+
+stop:
+  name: Stop camera cast
+  description: Stop the go2rtc Cast receiver on one or more Chromecast devices without disturbing other Cast apps.
+  fields:
+    entity_id:
+      name: Cast media players
+      description: One or more Chromecast media_player entities to stop.
+      required: true
+      example: media_player.living_room_tv
+      selector:
+        entity:
+          domain: media_player
+          multiple: true
+    app_id:
+      name: Cast Receiver App ID override
+      description: Optional Google Cast Receiver Application ID overriding the integration default.
+      required: false
+      example: '1234ABCD'
+      selector:
+        text:
+    close_receiver:
+      name: Close receiver application
+      description: Quit the receiver app after sending STOP (uncheck to leave the receiver idle).
+      required: false
+      default: true
+      selector:
+        boolean:
