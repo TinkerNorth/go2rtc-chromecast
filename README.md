@@ -9,18 +9,19 @@
 
 A ground-up, zero-runtime-dependency Google Cast Web Receiver (CAF v3) and HACS-compatible Home Assistant integration (`custom_components/go2rtc_cast`) for near-real-time camera and doorbell streaming from [go2rtc](https://github.com/AlexxIT/go2rtc), [Frigate](https://frigate.video/), and [Home Assistant](https://www.home-assistant.io/) to Chromecast (2nd/3rd Gen), Chromecast Ultra, Chromecast with Google TV, Nest Hubs, and Android TV, maintained by [TinkerNorth](https://tinkernorth.com/) under the GPL-2.0-or-later license.
 
-Built to eliminate 10–20 second HLS buffering stalls, black-screen doorbell cold starts, Chromecast Ultra / legacy Chromecast H.264 and HEVC hardware decode failures, and unauthenticated local stream exposure with sub-second MSE/WebRTC live playback, instant frame-0 snapshot cross-fades, ephemeral HMAC-SHA256 signed proxying through Home Assistant, and 100% V8 test coverage.
+Delivers sub-second MSE and WebRTC live camera playback, instant frame-0 snapshot cross-fades, surgical transport fallback, busy-TV protection, ephemeral HMAC-SHA256 signed proxying through Home Assistant, and 100% V8 test coverage.
 
-## Standard Cast HLS vs. Home Assistant Cast vs. `go2rtc-chromecast`
+## Capabilities
 
-| Capability             | Standard HA / Cast HLS (`CC1AD845`)                                           | Home Assistant Cast (`A078F6B0`)                 | `go2rtc-chromecast`                                                                                                                                                              |
-| ---------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Latency                | 10–20 s HLS segment buffering                                                 | ~1–4 s after dashboard card mount                | **~0.5–1.5 s MSE / ~0.3–0.6 s WebRTC**                                                                                                                                           |
-| Cold-start UX          | Black screen or multi-segment stall                                           | Full Lovelace dashboard reload                   | **Instant frame-0 snapshot cross-fade into live video**                                                                                                                          |
-| Hardware compatibility | HEVC-only breaks older Chromecasts; raw 4K/L5.1 H.264 breaks Chromecast Ultra | Full HA frontend struggles on older Cast devices | **Universal H.264 + AAC over MSE with surgical fallback (`mse -> mjpeg -> snapshot` or `webrtc -> mse -> mjpeg -> snapshot`)**                                                   |
-| Runtime footprint      | Default Media Receiver (no custom telemetry or fallback)                      | Full Home Assistant dashboard frontend           | **0** runtime npm dependencies                                                                                                                                                   |
-| Security               | Unauthenticated local streams or directly exposed `go2rtc`                    | Requires public HTTPS HA + Cast session auth     | **Ephemeral per-boot HMAC-SHA256 short-lived signed tokens proxied through Home Assistant (`requires_auth = False` token-gated endpoints, origin allowlist, zero stored creds)** |
-| Busy TV protection     | Interrupts active playback                                                    | Interrupts active playback                       | **Built-in `only_if_idle` guard, automatic `autoCloseSec` teardown, and `SHUTDOWN` WebSocket/`PeerConnection` cleanup**                                                          |
+| Capability           | `go2rtc-chromecast`                                                                                                                                             |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Latency              | **~0.5–1.5 s MSE / ~0.3–0.6 s WebRTC** with bounded staging and live-edge hysteresis trim                                                                       |
+| Instant startup      | **Frame-0 snapshot** displayed immediately with smooth cross-fade into live video                                                                               |
+| Device compatibility | **Universal H.264 + AAC over MSE** across Chromecast (2nd/3rd Gen), Chromecast Ultra, Nest Hubs, Chromecast with Google TV, and Android TV, with fallback       |
+| Transport ladder     | Automatic step-down (`mse -> mjpeg -> snapshot` or `webrtc -> mse -> mjpeg -> snapshot`) backed by an 8-second connect/startup watchdog                         |
+| Runtime footprint    | **0** runtime npm dependencies (~8.3 kB gzipped receiver bundle), zero external fonts, zero telemetry                                                           |
+| Security             | **Ephemeral per-boot HMAC-SHA256 short-lived signed tokens** proxied through Home Assistant (strict `Origin` allowlist, zero credentials stored on Cast device) |
+| TV lifecycle         | Built-in `only_if_idle` busy-TV guard, configurable `autoCloseSec` countdown teardown, and leak-free WebSocket/`RTCPeerConnection` cleanup                      |
 
 ## Quick Setup (Hosted Receiver & Cast App ID)
 
