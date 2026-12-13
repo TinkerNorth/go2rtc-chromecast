@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-13
+
+### Fixed
+
+- **Home Assistant `aiohttp_cors` `OPTIONS` Route Conflict**: Subclassed `HomeAssistantView` (`_SelfManagedCorsView`) to register `Go2RtcCastWsView` and `Go2RtcCastSnapshotView` routes directly via Home Assistant's `request_handler_factory` without attaching `aiohttp_cors`, fixing a startup `ValueError` (`already has OPTIONS handler`) on Home Assistant instances with `http.cors_allowed_origins` configured.
+- **Home Assistant `KEY_HASS` Lookup**: Resolve the Home Assistant instance via `homeassistant.helpers.http.KEY_HASS` with fallback to `request.app["hass"]` for forward compatibility with aiohttp 4.
+- **Frigate Self-Signed TLS (`validate_ssl: false`)**: Propagate `validate_ssl` from discovered Frigate config entries into upstream WebSocket and snapshot requests so Frigate instances using self-signed certificates work without extra configuration.
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

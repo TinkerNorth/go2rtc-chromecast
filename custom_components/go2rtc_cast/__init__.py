@@ -134,8 +134,23 @@ except ImportError:
 
         url: str = ""
         name: str = ""
+        extra_urls: list[str] = []
         requires_auth: bool = True
         cors_allowed: bool = False
+
+
+try:
+    from homeassistant.components.http.view import (
+        request_handler_factory as _ha_request_handler_factory,
+    )
+except ImportError:
+    _ha_request_handler_factory = None
+
+
+try:
+    from homeassistant.helpers.http import KEY_HASS as _HA_KEY_HASS
+except ImportError:
+    _HA_KEY_HASS = None
 
 
 try:
@@ -232,6 +247,7 @@ class UpstreamConnection:
     ws_url: str
     snapshot_url: str
     headers: dict[str, str] = field(default_factory=dict, repr=False)
+    verify_ssl: bool = True
 
 
 def build_runtime_config(raw: Mapping[str, Any]) -> Go2RtcCastConfig:
@@ -380,19 +396,24 @@ async def _resolve_frigate_upstream(
     hass: Any,
     *,
     frigate_resolver: Callable[[Any], Any] | None = None,
-) -> tuple[str | None, dict[str, str]]:
-    """Resolve Frigate URL and JWT auth headers from the installed Frigate integration."""
+) -> tuple[str | None, dict[str, str], bool]:
+    """Resolve Frigate URL, JWT auth headers, and TLS verification flag."""
     if frigate_resolver is not None:
         resolved = frigate_resolver(hass)
         if inspect.isawaitable(resolved):
             resolved = await resolved
-        raw_url, raw_headers = resolved
+        if len(resolved) == 3:
+            raw_url, raw_headers, raw_verify = resolved
+            verify_ssl = bool(raw_verify)
+        else:
+            raw_url, raw_headers = resolved
+            verify_ssl = True
         headers = (
             {str(k): str(v) for k, v in raw_headers.items()}
             if isinstance(raw_headers, Mapping)
             else {}
         )
-        return (str(raw_url).strip() if raw_url else None), headers
+        return (str(raw_url).strip() if raw_url else None), headers, verify_ssl
 
     get_default_entry, get_client = _load_frigate_helpers()
     entry: Any = None
@@ -412,12 +433,15 @@ async def _resolve_frigate_upstream(
                 entry = frigate_entries[0]
 
     frigate_url: str | None = None
+    verify_ssl = True
     if entry is not None:
         entry_data = getattr(entry, "data", None)
         if isinstance(entry_data, Mapping):
             raw_url = entry_data.get("url")
             if isinstance(raw_url, str) and raw_url.strip():
                 frigate_url = raw_url.strip()
+            if "validate_ssl" in entry_data:
+                verify_ssl = bool(entry_data.get("validate_ssl", True))
 
     headers: dict[str, str] = {}
     if entry is not None:
@@ -432,7 +456,7 @@ async def _resolve_frigate_upstream(
             except Exception as exc:
                 _LOGGER.debug("Frigate auth header retrieval failed: %s", exc)
 
-    return frigate_url, headers
+    return frigate_url, headers, verify_ssl
 
 
 async def async_resolve_upstream_connection(
@@ -447,7 +471,7 @@ async def async_resolve_upstream_connection(
     quoted_stream = quote(validated_stream, safe="")
 
     if config.upstream_type == UPSTREAM_TYPE_FRIGATE:
-        frigate_url, frigate_headers = await _resolve_frigate_upstream(
+        frigate_url, frigate_headers, verify_ssl = await _resolve_frigate_upstream(
             hass, frigate_resolver=frigate_resolver
         )
         if config.go2rtc_url:
@@ -469,6 +493,7 @@ async def async_resolve_upstream_connection(
             ws_url=f"{ws_base}/live/mse/api/ws?src={quoted_stream}",
             snapshot_url=f"{base_url}/api/{quoted_stream}/latest.jpg",
             headers=headers,
+            verify_ssl=verify_ssl,
         )
 
     base_url = config.go2rtc_url or validate_http_url(DEFAULT_GO2RTC_URL)
@@ -649,7 +674,48 @@ async def _pump_ws_pair(
                 )
 
 
-class Go2RtcCastWsView(HomeAssistantView):
+def _get_hass_from_request(request: Any) -> Any:
+    """Resolve the Home Assistant instance from an aiohttp request app mapping."""
+    app = request.app
+    if _HA_KEY_HASS is not None:
+        hass = app.get(_HA_KEY_HASS)
+        if hass is not None:
+            return hass
+    return app["hass"]
+
+
+class _SelfManagedCorsView(HomeAssistantView):
+    """HomeAssistantView that manages its own strict CORS and PNA preflights.
+
+    Home Assistant's default HomeAssistantView.register() passes registered
+    routes to aiohttp_cors whenever http.cors_allowed_origins is configured (or
+    cors_allowed is True). aiohttp_cors registers its own OPTIONS handler on
+    the resource, which raises ValueError when the view already defines
+    options(). Registering routes directly skips aiohttp_cors so these views
+    exclusively enforce go2rtc_cast's allowlist and Private Network Access
+    headers.
+    """
+
+    def register(self, hass: Any, app: Any, router: Any) -> None:
+        """Register HTTP routes with HA's handler wrapper without aiohttp_cors."""
+        _ = app
+        if not self.url:
+            raise ValueError("No url set for view")
+        urls = [self.url, *getattr(self, "extra_urls", ())]
+        for method in ("get", "post", "delete", "put", "patch", "head", "options"):
+            handler = getattr(self, method, None)
+            if handler is None:
+                continue
+            wrapped = (
+                _ha_request_handler_factory(hass, self, handler)
+                if callable(_ha_request_handler_factory)
+                else handler
+            )
+            for url in urls:
+                router.add_route(method, url, wrapped)
+
+
+class Go2RtcCastWsView(_SelfManagedCorsView):
     """Token-authenticated WebSocket proxy from Cast receiver to go2rtc or Frigate."""
 
     url = WS_VIEW_URL
@@ -675,7 +741,7 @@ class Go2RtcCastWsView(HomeAssistantView):
     async def options(self, request: Any, token: str) -> Any:
         """Handle CORS and Private Network Access preflight requests."""
         _ = token
-        hass = request.app["hass"]
+        hass = _get_hass_from_request(request)
         _, config = _get_runtime_store(hass)
         if config is None:
             return self._web.Response(status=503, text="go2rtc Cast not configured")
@@ -696,7 +762,7 @@ class Go2RtcCastWsView(HomeAssistantView):
 
     async def get(self, request: Any, token: str) -> Any:
         """Authenticate token and origin, then bridge WebSocket frames to upstream."""
-        hass = request.app["hass"]
+        hass = _get_hass_from_request(request)
         secret, config = _get_runtime_store(hass)
         if secret is None or config is None:
             return self._web.Response(status=503, text="go2rtc Cast not configured")
@@ -755,14 +821,16 @@ class Go2RtcCastWsView(HomeAssistantView):
             )
 
         session = self._session_getter(hass)
+        ws_kwargs: dict[str, Any] = {
+            "headers": upstream.headers or None,
+            "heartbeat": WS_HEARTBEAT_SEC,
+            "max_msg_size": MAX_WS_MESSAGE_BYTES,
+        }
+        if not upstream.verify_ssl:
+            ws_kwargs["ssl"] = False
         try:
             upstream_ws = await asyncio.wait_for(
-                session.ws_connect(
-                    upstream.ws_url,
-                    headers=upstream.headers or None,
-                    heartbeat=WS_HEARTBEAT_SEC,
-                    max_msg_size=MAX_WS_MESSAGE_BYTES,
-                ),
+                session.ws_connect(upstream.ws_url, **ws_kwargs),
                 timeout=WS_UPSTREAM_TIMEOUT_SEC,
             )
         except Exception as exc:
@@ -799,7 +867,7 @@ class Go2RtcCastWsView(HomeAssistantView):
         return client_ws
 
 
-class Go2RtcCastSnapshotView(HomeAssistantView):
+class Go2RtcCastSnapshotView(_SelfManagedCorsView):
     """Token-authenticated JPEG snapshot proxy backed by HA camera or go2rtc/Frigate."""
 
     url = SNAPSHOT_VIEW_URL
@@ -829,7 +897,7 @@ class Go2RtcCastSnapshotView(HomeAssistantView):
     async def options(self, request: Any, token: str) -> Any:
         """Handle CORS and Private Network Access preflight requests."""
         _ = token
-        hass = request.app["hass"]
+        hass = _get_hass_from_request(request)
         _, config = _get_runtime_store(hass)
         if config is None:
             return self._web.Response(status=503, text="go2rtc Cast not configured")
@@ -850,7 +918,7 @@ class Go2RtcCastSnapshotView(HomeAssistantView):
 
     async def get(self, request: Any, token: str) -> Any:
         """Authenticate token and optional origin, then return a fresh JPEG snapshot."""
-        hass = request.app["hass"]
+        hass = _get_hass_from_request(request)
         secret, config = _get_runtime_store(hass)
         if secret is None or config is None:
             return self._web.Response(status=503, text="go2rtc Cast not configured")
@@ -921,12 +989,14 @@ class Go2RtcCastSnapshotView(HomeAssistantView):
                 )
 
             session = self._session_getter(hass)
+            get_kwargs: dict[str, Any] = {
+                "headers": upstream.headers or None,
+                "timeout": _make_client_timeout(SNAPSHOT_TIMEOUT_SEC),
+            }
+            if not upstream.verify_ssl:
+                get_kwargs["ssl"] = False
             try:
-                async with session.get(
-                    upstream.snapshot_url,
-                    headers=upstream.headers or None,
-                    timeout=_make_client_timeout(SNAPSHOT_TIMEOUT_SEC),
-                ) as response:
+                async with session.get(upstream.snapshot_url, **get_kwargs) as response:
                     if response.status != 200:
                         return self._web.Response(
                             status=502,

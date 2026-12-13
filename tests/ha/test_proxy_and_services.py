@@ -1719,5 +1719,159 @@ class TestConfigAndOptionsFlow(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(updated["data"][CONF_TOKEN_TTL], 180)
 
 
+class TestSelfManagedCorsRegistrationAndTls(unittest.IsolatedAsyncioTestCase):
+    """Regression tests for custom CORS route registration and Frigate validate_ssl."""
+
+    def test_views_register_routes_without_invoking_ha_aiohttp_cors(self) -> None:
+        from custom_components import go2rtc_cast as integration_mod
+
+        class _FakeRouter:
+            def __init__(self) -> None:
+                self.routes: list[tuple[str, str, Any]] = []
+
+            def add_route(self, method: str, url: str, handler: Any) -> tuple[str, str]:
+                self.routes.append((method, url, handler))
+                return (method, url)
+
+        cors_called = False
+
+        def _exploding_cors(_route: Any) -> None:
+            nonlocal cors_called
+            cors_called = True
+            raise ValueError("already has OPTIONS handler")
+
+        fake_app = {
+            "allow_all_cors": _exploding_cors,
+            "allow_configured_cors": _exploding_cors,
+        }
+        hass = _FakeHass()
+
+        wrapped_calls: list[tuple[Any, Any]] = []
+
+        def _fake_factory(hass_arg: Any, view_arg: Any, handler: Any) -> Any:
+            wrapped_calls.append((hass_arg, view_arg))
+            return ("wrapped", handler)
+
+        orig_factory = integration_mod._ha_request_handler_factory
+        integration_mod._ha_request_handler_factory = _fake_factory
+        try:
+            for view in (Go2RtcCastWsView(), Go2RtcCastSnapshotView()):
+                router = _FakeRouter()
+                view.register(hass, fake_app, router)
+                methods = [method for method, _, _ in router.routes]
+                self.assertEqual(methods, ["get", "options"])
+                self.assertTrue(all(url == view.url for _, url, _ in router.routes))
+                self.assertTrue(
+                    all(
+                        isinstance(h, tuple) and h[0] == "wrapped"
+                        for _, _, h in router.routes
+                    )
+                )
+        finally:
+            integration_mod._ha_request_handler_factory = orig_factory
+
+        self.assertFalse(cors_called)
+        self.assertEqual(len(wrapped_calls), 4)
+
+        empty_url_view = Go2RtcCastWsView()
+        empty_url_view.url = ""
+        with self.assertRaises(ValueError):
+            empty_url_view.register(hass, fake_app, _FakeRouter())
+
+    async def test_frigate_validate_ssl_false_propagates_to_ws_and_snapshot(self) -> None:
+        from custom_components import go2rtc_cast as integration_mod
+
+        hass = _FakeHass(
+            config_entries={
+                "frigate": [
+                    _FakeConfigEntry(
+                        entry_id="frigate-self-signed",
+                        data={
+                            "url": "https://frigate.example.com:8971",
+                            "validate_ssl": False,
+                        },
+                    )
+                ]
+            }
+        )
+        config = build_runtime_config(
+            {
+                CONF_APP_ID: APP_ID,
+                CONF_UPSTREAM_TYPE: UPSTREAM_TYPE_FRIGATE,
+                CONF_GO2RTC_URL: "",
+            }
+        )
+        upstream = await async_resolve_upstream_connection(hass, config, "front_door")
+        self.assertFalse(upstream.verify_ssl)
+        self.assertEqual(
+            upstream.ws_url,
+            "wss://frigate.example.com:8971/live/mse/api/ws?src=front_door",
+        )
+
+        # Verify _get_hass_from_request prefers _HA_KEY_HASS when available
+        sentinel_key = object()
+        orig_key = integration_mod._HA_KEY_HASS
+        integration_mod._HA_KEY_HASS = sentinel_key
+        try:
+            keyed_req = types.SimpleNamespace(app={sentinel_key: hass}, headers={})
+            self.assertIs(integration_mod._get_hass_from_request(keyed_req), hass)
+        finally:
+            integration_mod._HA_KEY_HASS = orig_key
+
+        # Verify Go2RtcCastWsView and Go2RtcCastSnapshotView forward ssl=False
+        self.assertTrue(
+            await async_setup(
+                hass,
+                {
+                    DOMAIN: {
+                        CONF_APP_ID: APP_ID,
+                        CONF_UPSTREAM_TYPE: UPSTREAM_TYPE_FRIGATE,
+                        CONF_GO2RTC_URL: "",
+                        CONF_ALLOWED_ORIGINS: ALLOWED_ORIGIN,
+                    }
+                },
+            )
+        )
+        secret = hass.data[DOMAIN][DATA_SECRET]
+        client_ws = _FakeServerWebSocket(incoming=[])
+        web = _FakeWebModule(next_server_ws=client_ws)
+
+        upstream_ws = _FakeUpstreamWebSocket([_FakeWSMessage(WSMsgType.CLOSE)])
+        ws_session = _FakeClientSession(upstream_ws=upstream_ws)
+        ws_view = Go2RtcCastWsView(
+            web_module=web,
+            session_getter=lambda h: ws_session,
+            frigate_resolver=lambda h: (
+                "https://frigate.example.com:8971",
+                {"Authorization": "Bearer jwt"},
+                False,
+            ),
+            idle_timeout=0.5,
+        )
+        ws_tok = mint_token(secret, stream="front_door", kind=TOKEN_KIND_WS)
+        ws_res = await ws_view.get(_FakeRequest(hass, {"Origin": ALLOWED_ORIGIN}), ws_tok)
+        self.assertIs(ws_res, client_ws)
+        self.assertIs(ws_session.ws_calls[0].get("ssl"), False)
+
+        snap_session = _FakeClientSession(
+            get_status=200, get_payload=b"\xff\xd8SELF_SIGNED\xff\xd9"
+        )
+        snap_view = Go2RtcCastSnapshotView(
+            web_module=web,
+            session_getter=lambda h: snap_session,
+            frigate_resolver=lambda h: (
+                "https://frigate.example.com:8971",
+                {"Authorization": "Bearer jwt"},
+                False,
+            ),
+        )
+        snap_tok = mint_token(secret, stream="front_door", kind=TOKEN_KIND_SNAPSHOT)
+        snap_res = await snap_view.get(
+            _FakeRequest(hass, {"Origin": ALLOWED_ORIGIN}), snap_tok
+        )
+        self.assertEqual(snap_res.status, 200)
+        self.assertIs(snap_session.get_calls[0].get("ssl"), False)
+
+
 if __name__ == "__main__":
     unittest.main()
