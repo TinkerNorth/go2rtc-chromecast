@@ -1399,6 +1399,16 @@ test('setup.html makes zero external requests, updates go2rtc_cast.cast YAML dyn
 
         expect(monitors.externalRequests).toStrictEqual([]);
 
+        await expect(page.locator('#hosted-app-id')).toHaveText('02028A0F');
+        await expect(page.locator('#hacs-install-link')).toHaveAttribute(
+            'href',
+            'https://my.home-assistant.io/redirect/hacs_repository/?owner=TinkerNorth&repository=go2rtc-chromecast&category=integration'
+        );
+        await expect(page.locator('#ha-config-flow-link')).toHaveAttribute(
+            'href',
+            'https://my.home-assistant.io/redirect/config_flow_start/?domain=go2rtc_cast'
+        );
+
         const initialYaml =
             (await page.locator('#yaml-output').textContent()) ?? '';
 

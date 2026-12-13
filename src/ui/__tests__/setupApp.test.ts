@@ -5,6 +5,7 @@ import { mountSetupDom } from '../../test/domHelpers';
 import {
     buildHaAutomationYaml,
     deriveGo2rtcWsUrl,
+    HOSTED_APP_ID,
     mountSetupApp,
     RECEIVER_URL,
     runGo2rtcDiagnostic
@@ -408,6 +409,9 @@ describe('mountSetupApp', () => {
             feedbackDurationMs: 500
         });
 
+        expect(document.querySelector('#hosted-app-id')?.textContent).toBe(
+            HOSTED_APP_ID
+        );
         expect(document.querySelector('#receiver-url')?.textContent).toBe(
             RECEIVER_URL
         );
@@ -456,6 +460,18 @@ describe('mountSetupApp', () => {
             );
         }
 
+        // Copy Hosted Cast App ID succeeds and clears feedback after duration
+        const copyAppIdBtn =
+            document.querySelector<HTMLButtonElement>('#copy-app-id-btn');
+        const copyAppIdStatus = document.querySelector('#copy-app-id-status');
+
+        copyAppIdBtn?.click();
+        await flushMicrotasks();
+        expect(copied[0]).toBe(HOSTED_APP_ID);
+        expect(copyAppIdStatus?.textContent).toBe('Copied');
+        vi.advanceTimersByTime(500);
+        expect(copyAppIdStatus?.textContent).toBe('');
+
         // Copy Receiver URL succeeds and clears feedback after duration
         const copyUrlBtn = document.querySelector<HTMLButtonElement>(
             '#copy-receiver-url-btn'
@@ -466,7 +482,7 @@ describe('mountSetupApp', () => {
 
         copyUrlBtn?.click();
         await flushMicrotasks();
-        expect(copied[0]).toBe(RECEIVER_URL);
+        expect(copied[1]).toBe(RECEIVER_URL);
         expect(copyUrlStatus?.textContent).toBe('Copied');
         vi.advanceTimersByTime(500);
         expect(copyUrlStatus?.textContent).toBe('');

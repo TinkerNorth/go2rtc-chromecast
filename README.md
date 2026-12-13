@@ -23,65 +23,55 @@ Delivers sub-second MSE and WebRTC live camera playback, instant frame-0 snapsho
 | Security             | **Ephemeral per-boot HMAC-SHA256 short-lived signed tokens** proxied through Home Assistant (strict `Origin` allowlist, zero credentials stored on Cast device) |
 | TV lifecycle         | Built-in `only_if_idle` busy-TV guard, configurable `autoCloseSec` countdown teardown, and leak-free WebSocket/`RTCPeerConnection` cleanup                      |
 
-## Quick Setup (Hosted Receiver & Cast App ID)
+## Quick Setup (Hosted TinkerNorth Receiver)
 
-| Setting                    | Value                                             |
-| -------------------------- | ------------------------------------------------- |
-| Cast Receiver App ID       | `<YOUR_CAST_APP_ID>` (registered in Cast Console) |
-| Hosted Receiver URL        | `https://go2rtc-cast.tinkernorth.com/`            |
-| Setup & Stream Tester      | `https://go2rtc-cast.tinkernorth.com/setup.html`  |
-| Custom Cast Namespace      | `urn:x-cast:com.tinkernorth.go2rtc`               |
-| Home Assistant Integration | `custom_components/go2rtc_cast` (HACS-compatible) |
+No Google Cast Developer Console account, no self-hosting, and no device serial whitelisting required — use the published TinkerNorth receiver directly:
 
-### 1. Register Your Custom Cast Receiver App ID (Hosted Receiver)
+| Setting                    | Value                                            |
+| -------------------------- | ------------------------------------------------ |
+| Cast Receiver App ID       | `02028A0F`                                       |
+| Hosted Receiver URL        | `https://go2rtc-cast.tinkernorth.com/`           |
+| Setup & Stream Tester      | `https://go2rtc-cast.tinkernorth.com/setup.html` |
+| Custom Cast Namespace      | `urn:x-cast:com.tinkernorth.go2rtc`              |
+| Home Assistant Integration | `custom_components/go2rtc_cast` (HACS)           |
 
-1. Open the [Google Cast SDK Developer Console](https://cast.google.com/publish/) and click **Add New Application** -> **Custom Receiver**.
-2. Set the **Receiver Application URL** to **`https://go2rtc-cast.tinkernorth.com/`** (or your self-hosted HTTPS URL below).
-3. Copy the generated 8-character Cast Application ID (`<YOUR_CAST_APP_ID>`). While your app remains unpublished, add your Chromecast serial number(s) under **Cast Receiver Devices** and reboot the Cast device once so it fetches the developer allowlist.
-4. Open **[`https://go2rtc-cast.tinkernorth.com/setup.html`](https://go2rtc-cast.tinkernorth.com/setup.html)** to validate your stream URLs, generate ready-to-paste Home Assistant configuration snippets, and test receiver payloads directly in your browser.
+> **HTTPS requirement:** Because the hosted receiver runs on `https://go2rtc-cast.tinkernorth.com/`, browser mixed-content rules require your Home Assistant (or `go2rtc`) stream URL to be reachable over `https://` / `wss://` (for example via reverse proxy + Let's Encrypt, Cloudflare Tunnel, or Nabu Casa).
 
-> **Privacy note:** `/setup.html` is a static client-side page with zero analytics or tracking. All configuration and stream validation stay local to your browser.
-
-### 2. Self-Hosting Your Own Receiver (Optional)
-
-1. Build the static bundle locally with `npm ci && npm run build`, or download a versioned release zip (`go2rtc-chromecast-<version>.zip`) alongside `SHA256SUMS.txt` and its CycloneDX SBOM (`go2rtc-chromecast-<version>.cdx.json`) from [GitHub Releases](https://github.com/TinkerNorth/go2rtc-chromecast/releases).
-2. Verify release integrity with `sha256sum -c SHA256SUMS.txt` and serve `dist/` over HTTPS (Google Cast requires a valid TLS certificate).
-3. Point your Custom Receiver Application in the Google Cast SDK Developer Console to your HTTPS receiver URL, and include that origin in the Home Assistant integration's allowed origins list.
-
-## Home Assistant Installation (HACS)
-
-### Install via HACS
-
-1. In Home Assistant, open **HACS** -> **Integrations** -> menu (**...**) -> **Custom repositories**.
-2. Add `https://github.com/TinkerNorth/go2rtc-chromecast` with category **Integration**.
-3. Search for **go2rtc Cast**, install it, and restart Home Assistant.
-
-### Configure via UI Config Flow (Recommended)
+### 1. Install in Home Assistant (HACS)
 
 Requires Home Assistant **2024.11.0+** with the built-in `cast` and `http` integrations enabled.
 
-1. Go to **Settings -> Devices & Services -> Add Integration -> go2rtc Cast**.
-2. Provide:
-    - **Cast Receiver Application ID**: `<YOUR_CAST_APP_ID>`
-    - **Upstream Type**: `go2rtc` or `frigate`
-    - **go2rtc Base URL**: Internal URL reachable by Home Assistant (for example `http://go2rtc.example.com:1984` or Frigate's internal `go2rtc` endpoint)
-    - **External Home Assistant URL**: HTTPS URL reachable by your Chromecast (for example `https://ha.example.com`)
-    - **Allowed Receiver Origins**: Defaults to `https://go2rtc-cast.tinkernorth.com` (comma-separated origins; add your self-hosted HTTPS origin if self-hosting)
-    - **Token TTL**: Short-lived signed token lifetime in seconds (default `90`, bounds `15`–`3600`)
-    - **Default Modes**: Transport fallback order (default `mse,mjpeg,snapshot`; supported modes: `mse`, `webrtc`, `webrtc/tcp`, `mjpeg`, `snapshot`)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=TinkerNorth&repository=go2rtc-chromecast&category=integration)
+
+1. Click the button above (or in **HACS → Integrations → ⋮ → Custom repositories**, add `https://github.com/TinkerNorth/go2rtc-chromecast` as an **Integration**).
+2. Download **go2rtc Cast** and restart Home Assistant.
+
+### 2. Add the Integration
+
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=go2rtc_cast)
+
+1. Click the button above (or go to **Settings → Devices & Services → Add Integration → go2rtc Cast**).
+2. Configure:
+    - **Cast Receiver Application ID**: Pre-filled with **`02028A0F`** (the hosted TinkerNorth receiver).
+    - **Upstream Type**: `frigate` (auto-discovers your installed Frigate integration URL and JWT authentication) or `go2rtc` (direct `go2rtc` HTTP API).
+    - **go2rtc Base URL**: Leave blank when using Frigate auto-discovery, or enter your internal `go2rtc` URL (for example `http://go2rtc.example.com:1984`).
+    - **External Home Assistant URL**: HTTPS URL reachable by your Chromecast (defaults to Home Assistant's configured external URL).
+    - **Allowed Receiver Origins**: Defaults to `https://go2rtc-cast.tinkernorth.com`.
+    - **Token TTL**: Short-lived signed token lifetime in seconds (default `90`, bounds `15`–`3600`).
+    - **Default Modes**: Transport fallback order (default `mse,mjpeg,snapshot`; supported: `mse`, `webrtc`, `webrtc/tcp`, `mjpeg`, `snapshot`).
+3. Visit **[`https://go2rtc-cast.tinkernorth.com/setup.html`](https://go2rtc-cast.tinkernorth.com/setup.html)** to generate automation YAML and run an in-browser WebSocket handshake test.
+
+> **Privacy note:** `/setup.html` is a static client-side page with zero analytics or tracking. All stream traffic stays directly between your Chromecast and your local server.
 
 ### Configure via `configuration.yaml` (Optional)
 
 ```yaml
 go2rtc_cast:
-    app_id: '<YOUR_CAST_APP_ID>'
-    upstream_type: go2rtc
-    go2rtc_url: 'http://go2rtc.example.com:1984'
+    upstream_type: frigate # or 'go2rtc' with go2rtc_url: 'http://go2rtc.example.com:1984'
     external_url: 'https://ha.example.com'
-    allowed_origins: 'https://go2rtc-cast.tinkernorth.com'
-    token_ttl: 90
-    default_modes: 'mse,mjpeg,snapshot'
 ```
+
+_(Defaults automatically to `app_id: '02028A0F'`, `allowed_origins: 'https://go2rtc-cast.tinkernorth.com'`, `token_ttl: 90`, and `default_modes: 'mse,mjpeg,snapshot'`.)_
 
 ### Example Doorbell Automation (`go2rtc_cast.cast`)
 
@@ -105,6 +95,12 @@ actions:
           auto_close_sec: 45
           muted: false
 ```
+
+### Self-Hosting Your Own Receiver (Optional)
+
+1. Build the static bundle locally with `npm ci && npm run build`, or download a versioned release zip (`go2rtc-chromecast-<version>.zip`) alongside `SHA256SUMS.txt` and its CycloneDX SBOM (`go2rtc-chromecast-<version>.cdx.json`) from [GitHub Releases](https://github.com/TinkerNorth/go2rtc-chromecast/releases).
+2. Verify release integrity with `sha256sum -c SHA256SUMS.txt` and serve `dist/` over HTTPS (Google Cast requires a valid TLS certificate).
+3. Register a Custom Receiver in the [Google Cast SDK Developer Console](https://cast.google.com/publish/) pointing to your HTTPS URL, enter your generated Application ID in the `go2rtc Cast` integration, and add your origin to **Allowed Receiver Origins**.
 
 ## Custom Cast Protocol (`urn:x-cast:com.tinkernorth.go2rtc`)
 

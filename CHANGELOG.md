@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-13
+
+### Added
+
+- **Published Hosted Cast Receiver Default (`02028A0F`)**: Pre-configured the published TinkerNorth hosted Google Cast Web Receiver App ID (`02028A0F`, served at `https://go2rtc-cast.tinkernorth.com/`) as the default across the Home Assistant Config Flow, YAML setup, and `/setup.html` companion so users can cast out of the box without registering their own Cast Developer Console application.
+- **1-Click Home Assistant Setup Links**: Added official `my.home-assistant.io` HACS repository and `go2rtc_cast` Config Flow deep links to both `README.md` and `/setup.html`, alongside a one-click Copy App ID button.
+
 ## [1.0.0] - 2026-12-13
 
 ### Added

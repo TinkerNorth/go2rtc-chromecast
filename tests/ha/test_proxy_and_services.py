@@ -45,6 +45,7 @@ from custom_components.go2rtc_cast.const import (
     CONF_USERNAME,
     DATA_CONFIG,
     DATA_SECRET,
+    DEFAULT_APP_ID,
     DEFAULT_MUTED,
     DOMAIN,
     MAX_SNAPSHOT_BYTES,
@@ -1471,11 +1472,53 @@ class TestLifecycleAndServices(unittest.IsolatedAsyncioTestCase):
                 )
             )
 
-        # Stop service fails closed with HomeAssistantError when no app_id is configured
+        # Explicit empty app_id override in stop fails closed even when config has an app_id
+        for empty_override in ("", "   "):
+            with self.assertRaises(HomeAssistantError):
+                await stop_handler(
+                    _FakeServiceCall(
+                        data={
+                            "entity_id": "media_player.living_room_tv",
+                            "app_id": empty_override,
+                        }
+                    )
+                )
+
+        # Minimal YAML without app_id defaults to hosted TinkerNorth App ID 02028A0F
+        minimal_cc = _FakeChromecast(app_id=BACKDROP_APP_ID)
+        minimal_hass = _FakeHass(
+            states={"media_player.living_room_tv": _FakeState("idle", {})},
+            entities={"media_player.living_room_tv": _FakeCastEntity(minimal_cc)},
+        )
+        self.assertEqual(DEFAULT_APP_ID, "02028A0F")
+        self.assertTrue(
+            await async_setup(
+                minimal_hass,
+                {DOMAIN: {CONF_UPSTREAM_TYPE: UPSTREAM_TYPE_FRIGATE}},
+            )
+        )
+        self.assertEqual(
+            minimal_hass.data[DOMAIN][DATA_CONFIG].app_id, DEFAULT_APP_ID
+        )
+        minimal_res = await minimal_hass.services.handlers[(DOMAIN, SERVICE_CAST)](
+            _FakeServiceCall(
+                data={
+                    "entity_id": "media_player.living_room_tv",
+                    "stream": "front_door",
+                }
+            )
+        )
+        self.assertEqual(minimal_res["launched"], ["media_player.living_room_tv"])
+        self.assertEqual(minimal_cc.started_apps, ["02028A0F"])
+
+        # Stop service fails closed with HomeAssistantError when config explicitly clears app_id
         no_app_hass = _FakeHass(
             entities={"media_player.living_room_tv": _FakeCastEntity(cc)}
         )
-        await async_setup(no_app_hass, {DOMAIN: {CONF_GO2RTC_URL: GO2RTC_URL}})
+        await async_setup(
+            no_app_hass,
+            {DOMAIN: {CONF_APP_ID: "", CONF_GO2RTC_URL: GO2RTC_URL}},
+        )
         with self.assertRaises(HomeAssistantError):
             await no_app_hass.services.handlers[(DOMAIN, SERVICE_STOP)](
                 _FakeServiceCall(data={"entity_id": "media_player.living_room_tv"})
@@ -1575,7 +1618,7 @@ class TestConfigAndOptionsFlow(unittest.IsolatedAsyncioTestCase):
                 return f"opt:{key}"
 
         resolved = {
-            CONF_APP_ID: APP_ID,
+            CONF_APP_ID: DEFAULT_APP_ID,
             CONF_UPSTREAM_TYPE: UPSTREAM_TYPE_FRIGATE,
             CONF_GO2RTC_URL: "",
             CONF_EXTERNAL_URL: EXTERNAL_URL,
@@ -1588,6 +1631,8 @@ class TestConfigAndOptionsFlow(unittest.IsolatedAsyncioTestCase):
         _build_voluptuous_schema(
             _FakeVol, resolved, upstream_selector=str, password_selector=str
         )
+
+        self.assertEqual(recorded_required[CONF_APP_ID], {"default": "02028A0F"})
 
         for opt_key in (
             CONF_GO2RTC_URL,
@@ -1607,9 +1652,10 @@ class TestConfigAndOptionsFlow(unittest.IsolatedAsyncioTestCase):
         initial = await flow.async_step_user(None)
         self.assertEqual(initial["type"], "form")
         self.assertEqual(initial["step_id"], "user")
+        self.assertEqual(initial["data_schema"][CONF_APP_ID], "02028A0F")
         self.assertEqual(initial["data_schema"][CONF_GO2RTC_URL], "http://127.0.0.1:1984")
 
-        # Re-rendering after validation error keeps cleared go2rtc_url blank!
+        # Re-rendering after validation error keeps cleared app_id and go2rtc_url blank
         invalid_step = await flow.async_step_user(
             {
                 CONF_APP_ID: "",
@@ -1620,6 +1666,7 @@ class TestConfigAndOptionsFlow(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(invalid_step["type"], "form")
         self.assertIn(CONF_APP_ID, invalid_step["errors"])
         self.assertIn(CONF_TOKEN_TTL, invalid_step["errors"])
+        self.assertEqual(invalid_step["data_schema"][CONF_APP_ID], "")
         self.assertEqual(invalid_step["data_schema"][CONF_GO2RTC_URL], "")
 
         created = await flow.async_step_user(

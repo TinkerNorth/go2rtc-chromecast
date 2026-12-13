@@ -16,7 +16,7 @@
                     "password": "Upstream password (optional)"
                 },
                 "data_description": {
-                    "app_id": "Custom Web Receiver Application ID registered in the Google Cast SDK Developer Console.",
+                    "app_id": "Defaults to the hosted TinkerNorth receiver (02028A0F). Only change this if you self-host the receiver with your own Google Cast Application ID.",
                     "upstream_type": "Use go2rtc directly or proxy through Frigate's authenticated live MSE endpoint.",
                     "go2rtc_url": "Base HTTP/HTTPS URL of go2rtc (for example http://127.0.0.1:1984). Leave blank in Frigate mode to use the Frigate integration URL.",
                     "external_url": "HTTPS base URL Chromecasts connect back to. Leave blank to use Home Assistant's external URL.",
@@ -58,7 +58,7 @@
                     "password": "Upstream password (optional)"
                 },
                 "data_description": {
-                    "app_id": "Custom Web Receiver Application ID registered in the Google Cast SDK Developer Console.",
+                    "app_id": "Defaults to the hosted TinkerNorth receiver (02028A0F). Only change this if you self-host the receiver with your own Google Cast Application ID.",
                     "upstream_type": "Use go2rtc directly or proxy through Frigate's authenticated live MSE endpoint.",
                     "go2rtc_url": "Base HTTP/HTTPS URL of go2rtc (for example http://127.0.0.1:1984). Clear this field in Frigate mode to auto-discover the Frigate integration URL.",
                     "external_url": "HTTPS base URL Chromecasts connect back to. Clear to fall back to Home Assistant's external URL.",

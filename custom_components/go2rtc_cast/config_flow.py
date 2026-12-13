@@ -16,6 +16,7 @@ from .const import (
     CONF_UPSTREAM_TYPE,
     CONF_USERNAME,
     DEFAULT_ALLOWED_ORIGINS,
+    DEFAULT_APP_ID,
     DEFAULT_GO2RTC_URL,
     DEFAULT_MODES,
     DEFAULT_TOKEN_TTL,
@@ -271,6 +272,11 @@ def _build_form_schema(
     defaults: Mapping[str, Any], *, is_initial: bool = False
 ) -> Any:
     """Build a voluptuous form schema when HA is installed, or a dict of defaults."""
+    if CONF_APP_ID in defaults:
+        app_id_value = str(defaults.get(CONF_APP_ID) or "")
+    else:
+        app_id_value = DEFAULT_APP_ID
+
     if CONF_GO2RTC_URL in defaults:
         go2rtc_url_value = str(defaults.get(CONF_GO2RTC_URL) or "")
     elif is_initial:
@@ -279,7 +285,7 @@ def _build_form_schema(
         go2rtc_url_value = ""
 
     resolved = {
-        CONF_APP_ID: str(defaults.get(CONF_APP_ID, "") or ""),
+        CONF_APP_ID: app_id_value,
         CONF_UPSTREAM_TYPE: str(
             defaults.get(CONF_UPSTREAM_TYPE, DEFAULT_UPSTREAM_TYPE)
             or DEFAULT_UPSTREAM_TYPE

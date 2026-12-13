@@ -3,6 +3,7 @@ import { normalizeWebSocketUrl } from '../domain/url';
 import { extractCodecLabelFromMime } from '../stream/mseBuffer';
 import type { WebSocketLike } from '../stream/types';
 
+export const HOSTED_APP_ID = '02028A0F';
 export const RECEIVER_URL = 'https://go2rtc-cast.tinkernorth.com/';
 export const DIAGNOSTIC_TIMEOUT_MS = 6_000;
 
@@ -404,6 +405,13 @@ export function mountSetupApp(
 ): SetupAppController {
     const copyText = deps.copyText ?? defaultCopyText;
     const feedbackDurationMs = deps.feedbackDurationMs ?? 2_000;
+    const hostedAppIdEl = requireElement(doc, '#hosted-app-id');
+    const copyAppIdBtn = requireTypedElement(
+        doc,
+        '#copy-app-id-btn',
+        HTMLButtonElement
+    );
+    const copyAppIdStatus = requireElement(doc, '#copy-app-id-status');
     const receiverUrlEl = requireElement(doc, '#receiver-url');
     const copyReceiverUrlBtn = requireTypedElement(
         doc,
@@ -484,6 +492,7 @@ export function mountSetupApp(
     let disposed = false;
     let latestYaml = '';
 
+    hostedAppIdEl.textContent = HOSTED_APP_ID;
     receiverUrlEl.textContent = RECEIVER_URL;
 
     const addListener = (
@@ -578,6 +587,10 @@ export function mountSetupApp(
 
     addListener(diagnosticUrlInput, 'input', () => {
         diagnosticDirty = true;
+    });
+
+    addListener(copyAppIdBtn, 'click', () => {
+        handleCopy(HOSTED_APP_ID, copyAppIdStatus);
     });
 
     addListener(copyReceiverUrlBtn, 'click', () => {

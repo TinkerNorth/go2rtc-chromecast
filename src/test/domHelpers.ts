@@ -211,6 +211,13 @@ export function mountSetupDom(doc: Document): void {
     diagnosticUrlInput.value = 'wss://go2rtc.example.com/api/ws?src=front_door';
 
     doc.body.replaceChildren(
+        createEl(doc, 'code', { id: 'hosted-app-id' }),
+        createEl(doc, 'button', {
+            attrs: { type: 'button' },
+            children: ['Copy App ID'],
+            id: 'copy-app-id-btn'
+        }),
+        createEl(doc, 'span', { id: 'copy-app-id-status' }),
         createEl(doc, 'code', { id: 'receiver-url' }),
         createEl(doc, 'button', {
             attrs: { type: 'button' },

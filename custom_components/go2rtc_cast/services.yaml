@@ -89,9 +89,9 @@ cast:
         boolean:
     app_id:
       name: Cast Receiver App ID override
-      description: Optional Google Cast Receiver Application ID overriding the integration default.
+      description: Optional Google Cast Receiver Application ID overriding the configured default (defaults to the hosted TinkerNorth receiver 02028A0F; only needed when self-hosting).
       required: false
-      example: '1234ABCD'
+      example: '02028A0F'
       selector:
         text:
     ring_id:
@@ -117,9 +117,9 @@ stop:
           multiple: true
     app_id:
       name: Cast Receiver App ID override
-      description: Optional Google Cast Receiver Application ID overriding the integration default.
+      description: Optional Google Cast Receiver Application ID overriding the configured default (defaults to the hosted TinkerNorth receiver 02028A0F; only needed when self-hosting).
       required: false
-      example: '1234ABCD'
+      example: '02028A0F'
       selector:
         text:
     close_receiver:

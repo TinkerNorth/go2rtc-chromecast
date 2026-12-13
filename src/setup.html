@@ -29,31 +29,102 @@
             </header>
 
             <main class="grid">
-                <section class="card" aria-labelledby="receiver-url-heading">
-                    <h2 id="receiver-url-heading">1. Cast Receiver URL</h2>
-                    <p class="hint">
-                        Register this hosted HTTPS URL in the Google Cast SDK
-                        Developer Console (or point the Home Assistant
-                        <code>go2rtc_cast</code> integration to your Custom
-                        Receiver App ID).
-                    </p>
-                    <div class="copyRow">
-                        <code id="receiver-url" class="codePill"
-                            >https://go2rtc-cast.tinkernorth.com/</code
-                        >
-                        <button
-                            id="copy-receiver-url-btn"
-                            class="button primary"
-                            type="button"
-                        >
-                            Copy URL
-                        </button>
-                        <span
-                            id="copy-receiver-url-status"
-                            class="copyStatus"
-                            aria-live="polite"
-                        ></span>
+                <section class="card" aria-labelledby="hosted-receiver-heading">
+                    <div class="cardHeader">
+                        <h2 id="hosted-receiver-heading">
+                            1. Hosted TinkerNorth Receiver
+                        </h2>
+                        <span class="readyBadge">Ready to Use</span>
                     </div>
+                    <p class="hint">
+                        Published and ready out of the box—no Google Cast SDK
+                        Developer Console account or self-hosting required. The
+                        Home Assistant <code>go2rtc_cast</code> integration
+                        defaults to this Hosted Cast App ID automatically.
+                    </p>
+
+                    <div class="endpointList">
+                        <div class="endpointGroup">
+                            <span class="endpointLabel"
+                                >Hosted Cast App ID</span
+                            >
+                            <div class="copyRow">
+                                <code
+                                    id="hosted-app-id"
+                                    class="codePill codePillStrong"
+                                    >02028A0F</code
+                                >
+                                <button
+                                    id="copy-app-id-btn"
+                                    class="button primary"
+                                    type="button"
+                                >
+                                    Copy App ID
+                                </button>
+                                <span
+                                    id="copy-app-id-status"
+                                    class="copyStatus"
+                                    aria-live="polite"
+                                ></span>
+                            </div>
+                        </div>
+
+                        <div class="endpointGroup">
+                            <span class="endpointLabel"
+                                >Hosted Receiver URL</span
+                            >
+                            <div class="copyRow">
+                                <code id="receiver-url" class="codePill"
+                                    >https://go2rtc-cast.tinkernorth.com/</code
+                                >
+                                <button
+                                    id="copy-receiver-url-btn"
+                                    class="button secondary"
+                                    type="button"
+                                >
+                                    Copy URL
+                                </button>
+                                <span
+                                    id="copy-receiver-url-status"
+                                    class="copyStatus"
+                                    aria-live="polite"
+                                ></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="quickInstall">
+                        <h3>1-Click Home Assistant Setup</h3>
+                        <div class="actionLinks">
+                            <a
+                                id="hacs-install-link"
+                                class="button primary linkButton"
+                                href="https://my.home-assistant.io/redirect/hacs_repository/?owner=TinkerNorth&repository=go2rtc-chromecast&category=integration"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                1. Install via HACS
+                            </a>
+                            <a
+                                id="ha-config-flow-link"
+                                class="button secondary linkButton"
+                                href="https://my.home-assistant.io/redirect/config_flow_start/?domain=go2rtc_cast"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                2. Add go2rtc Cast Integration
+                            </a>
+                        </div>
+                    </div>
+
+                    <p class="noteBox">
+                        <strong>HTTPS / WSS required:</strong> Because the
+                        hosted receiver runs on HTTPS, your Home Assistant
+                        external URL or go2rtc endpoint must use HTTPS/WSS to
+                        satisfy browser mixed-content rules. Self-hosting
+                        <code>dist/</code> with your own Cast App ID remains
+                        available for custom deployments.
+                    </p>
                 </section>
 
                 <section class="card" aria-labelledby="yaml-heading">

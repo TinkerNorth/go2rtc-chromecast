@@ -53,6 +53,7 @@ from .const import (
     DATA_VIEWS_REGISTERED,
     DATA_YAML_CONFIG,
     DEFAULT_ALLOWED_ORIGINS,
+    DEFAULT_APP_ID,
     DEFAULT_AUTO_CLOSE_SEC,
     DEFAULT_CLOSE_RECEIVER,
     DEFAULT_GO2RTC_URL,
@@ -184,7 +185,7 @@ try:
         {
             DOMAIN: vol.Schema(
                 {
-                    vol.Optional(CONF_APP_ID, default=""): cv.string,
+                    vol.Optional(CONF_APP_ID, default=DEFAULT_APP_ID): cv.string,
                     vol.Optional(
                         CONF_UPSTREAM_TYPE, default=DEFAULT_UPSTREAM_TYPE
                     ): vol.In(VALID_UPSTREAM_TYPES),
@@ -241,8 +242,11 @@ def build_runtime_config(raw: Mapping[str, Any]) -> Go2RtcCastConfig:
     if raw_upstream_type not in VALID_UPSTREAM_TYPES:
         raise TokenError(f"Unsupported upstream_type: {raw_upstream_type}")
 
-    raw_app_id = raw.get(CONF_APP_ID, "")
-    app_id = validate_app_id(raw_app_id) if str(raw_app_id or "").strip() else ""
+    if CONF_APP_ID not in raw or raw.get(CONF_APP_ID) is None:
+        app_id = DEFAULT_APP_ID
+    else:
+        raw_app_id = str(raw.get(CONF_APP_ID)).strip()
+        app_id = validate_app_id(raw_app_id) if raw_app_id else ""
 
     raw_go2rtc_url = str(raw.get(CONF_GO2RTC_URL, "") or "").strip()
     if raw_go2rtc_url:
@@ -1019,6 +1023,27 @@ def _clamp_auto_close_sec(raw: Any) -> int:
     return max(0, min(MAX_TOKEN_TTL, value))
 
 
+def _resolve_service_app_id(
+    data: Mapping[str, Any], config: Go2RtcCastConfig
+) -> str:
+    """Resolve the Cast Receiver App ID for a service call, failing closed if empty."""
+    if ATTR_APP_ID in data and data[ATTR_APP_ID] is not None:
+        raw_override = str(data[ATTR_APP_ID]).strip()
+        if not raw_override:
+            raise HomeAssistantError("Cast Receiver App ID override must not be empty")
+        try:
+            return validate_app_id(raw_override)
+        except TokenError as exc:
+            raise HomeAssistantError(str(exc)) from exc
+
+    if config.app_id:
+        return config.app_id
+
+    raise HomeAssistantError(
+        "No Cast Receiver App ID configured; set app_id in integration config or service call"
+    )
+
+
 async def _handle_cast_service(hass: Any, call: Any) -> dict[str, Any]:
     """Handle go2rtc_cast.cast service calls across one or more Cast media_players."""
     secret, config = _get_runtime_store(hass)
@@ -1037,18 +1062,7 @@ async def _handle_cast_service(hass: Any, call: Any) -> dict[str, Any]:
     if camera is not None:
         await _async_check_camera_permission(hass, call, camera)
 
-    raw_app_id = data.get(ATTR_APP_ID)
-    if raw_app_id is not None and str(raw_app_id).strip():
-        try:
-            target_app_id = validate_app_id(raw_app_id)
-        except TokenError as exc:
-            raise HomeAssistantError(str(exc)) from exc
-    elif config.app_id:
-        target_app_id = config.app_id
-    else:
-        raise HomeAssistantError(
-            "No Cast Receiver App ID configured; set app_id in integration config or service call"
-        )
+    target_app_id = _resolve_service_app_id(data, config)
 
     try:
         external_base_url = _resolve_external_base_url(hass, config)
@@ -1158,20 +1172,7 @@ async def _handle_stop_service(hass: Any, call: Any) -> dict[str, Any]:
 
     data = call.data if isinstance(call.data, Mapping) else {}
     entity_ids = _normalize_entity_ids(data.get(ATTR_ENTITY_ID))
-
-    raw_app_id = data.get(ATTR_APP_ID)
-    if raw_app_id is not None and str(raw_app_id).strip():
-        try:
-            target_app_id = validate_app_id(raw_app_id)
-        except TokenError as exc:
-            raise HomeAssistantError(str(exc)) from exc
-    else:
-        target_app_id = config.app_id
-
-    if not target_app_id:
-        raise HomeAssistantError(
-            "No Cast Receiver App ID configured; set app_id in integration config or service call"
-        )
+    target_app_id = _resolve_service_app_id(data, config)
 
     close_receiver = bool(data.get(ATTR_CLOSE_RECEIVER, DEFAULT_CLOSE_RECEIVER))
 
