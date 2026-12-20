@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **AWS S3 + CloudFront Production Hosting & Keyless OIDC Deploys**: Migrated `https://go2rtc-cast.tinkernorth.com/` off GitHub Pages to a private AWS S3 bucket behind CloudFront (with Origin Access Control, HTTP/2 + HTTP/3, TLS 1.2+ wildcard certificate, split `Cache-Control` caching, CloudFront Function `/setup` → `/setup.html` rewrite, and strict CSP/HSTS/COOP/Permissions-Policy response headers). Updated `.github/workflows/release.yml` to deploy via keyless GitHub Actions OIDC (`production` environment), removed `src/public/CNAME`, and added `.github/workflows/rollback.yml` for SHA-256-verified instant rollbacks from immutable release archives.
+
 ## [1.1.1] - 2026-12-13
 
 ### Fixed

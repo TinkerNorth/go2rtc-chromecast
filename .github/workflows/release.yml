@@ -156,37 +156,86 @@ jobs:
           path: release-assets/
           if-no-files-found: error
 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-
-      - name: Upload GitHub Pages artifact
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - name: Upload production site bundle artifact
+        if: ${{ !contains(needs.version-consistency.outputs.tag, '-') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: dist
+          name: dist-site
+          path: dist/
+          if-no-files-found: error
 
-  deploy-pages:
-    name: Deploy Cast Receiver to GitHub Pages
+  deploy-production:
+    name: Deploy Cast Receiver to AWS S3 & CloudFront
     needs:
+      - version-consistency
       - build-and-verify
+    if: ${{ !contains(needs.version-consistency.outputs.tag, '-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      contents: read
       id-token: write
-      pages: write
     environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      name: production
+      url: https://go2rtc-cast.tinkernorth.com/
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Download production site bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-site
+          path: dist
+
+      - name: Configure AWS credentials via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Sync production bundle to S3 with split Cache-Control
+        shell: bash
+        env:
+          AWS_S3_BUCKET: ${{ vars.AWS_S3_BUCKET }}
+        run: |
+          set -euo pipefail
+          if [[ -d dist/assets ]]; then
+            aws s3 sync dist/assets "s3://${AWS_S3_BUCKET}/assets" \
+              --delete \
+              --cache-control "public, max-age=31536000, immutable"
+          fi
+          aws s3 sync dist "s3://${AWS_S3_BUCKET}" \
+            --delete \
+            --exclude "assets/*" \
+            --exclude "_headers" \
+            --exclude "CNAME" \
+            --cache-control "no-cache"
+
+      - name: Invalidate CloudFront HTML entrypoints
+        shell: bash
+        env:
+          AWS_CLOUDFRONT_DISTRIBUTION_ID: ${{ vars.AWS_CLOUDFRONT_DISTRIBUTION_ID }}
+          RELEASE_TAG: ${{ needs.version-consistency.outputs.tag }}
+        run: |
+          set -euo pipefail
+          invalidation_id="$(aws cloudfront create-invalidation \
+            --distribution-id "${AWS_CLOUDFRONT_DISTRIBUTION_ID}" \
+            --paths "/" "/index.html" "/setup" "/setup/" "/setup.html" \
+            --query "Invalidation.Id" \
+            --output text)"
+          {
+            echo "### Cast Receiver Production Deployment"
+            echo ""
+            echo "- **Release tag**: \`${RELEASE_TAG}\`"
+            echo "- **Production URL**: https://go2rtc-cast.tinkernorth.com/"
+            echo "- **CloudFront invalidation**: \`${invalidation_id}\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
 
   publish-release:
     name: Publish GitHub Release
     needs:
       - version-consistency
       - build-and-verify
-      - deploy-pages
+      - deploy-production
+    if: ${{ always() && !cancelled() && needs.version-consistency.result == 'success' && needs.build-and-verify.result == 'success' && (needs.deploy-production.result == 'success' || needs.deploy-production.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
