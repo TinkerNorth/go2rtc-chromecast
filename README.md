@@ -179,7 +179,7 @@ Releases are cut strictly from semantic version tags (`X.Y.Z`) matching an entry
 2. Verifies tag and `CHANGELOG.md` consistency.
 3. Stamps `package.json` with the tag version, runs Home Assistant integration tests, verifies zero suppressions, runs `npm run check` and Playwright Chromium E2E tests, and builds `dist/`.
 4. Packages `go2rtc-chromecast-<version>.zip`, a CycloneDX SBOM (`go2rtc-chromecast-<version>.cdx.json`), and `SHA256SUMS.txt`.
-5. Deploys `dist/` to GitHub Pages (`https://go2rtc-cast.tinkernorth.com/`) and atomically publishes the GitHub Release.
+5. Deploys `dist/` to private AWS S3 + CloudFront (`https://go2rtc-cast.tinkernorth.com/`) via keyless GitHub Actions OIDC (with split `Cache-Control`, CloudFront HTML entrypoint invalidation, and enforced CSP/HSTS/COOP/Permissions-Policy headers) and atomically publishes the GitHub Release. An emergency rollback workflow ([`.github/workflows/rollback.yml`](.github/workflows/rollback.yml)) redeploys any prior stable release archive after verifying its SHA-256 checksum against `SHA256SUMS.txt`.
 
 ## Documentation
 

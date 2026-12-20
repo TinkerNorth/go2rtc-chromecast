@@ -1,0 +1,121 @@
+name: Rollback Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Stable release tag to roll back to (e.g. 1.1.1; prereleases rejected)'
+        required: true
+        type: string
+      reason:
+        description: 'Reason for emergency rollback (recorded in the workflow summary)'
+        required: true
+        type: string
+
+concurrency:
+  group: rollback-production
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  rollback-production:
+    name: Roll back Cast Receiver on AWS S3 & CloudFront
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: production
+      url: https://go2rtc-cast.tinkernorth.com/
+    steps:
+      - name: Download and verify immutable release archive
+        shell: bash
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG}"
+          reason="${INPUT_REASON}"
+
+          if [[ ! "${tag}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Rollback tag must be a stable SemVer tag (e.g. 1.1.1); prereleases are rejected: ${tag}" >&2
+            exit 1
+          fi
+          if [[ -z "${reason//[[:space:]]/}" ]]; then
+            echo "::error::A non-empty rollback reason is required." >&2
+            exit 1
+          fi
+
+          archive="go2rtc-chromecast-${tag}.zip"
+
+          mkdir -p rollback-assets dist
+          gh release download "${tag}" \
+            --repo "${GH_REPO}" \
+            --dir rollback-assets \
+            --pattern "${archive}" \
+            --pattern "SHA256SUMS.txt"
+
+          (
+            cd rollback-assets
+            if ! awk -v target="${archive}" '$2 == target { found = 1 } END { exit !found }' SHA256SUMS.txt; then
+              echo "::error::SHA256SUMS.txt does not contain an entry for ${archive}" >&2
+              exit 1
+            fi
+            sha256sum --ignore-missing -c SHA256SUMS.txt
+          )
+
+          unzip -q "rollback-assets/${archive}" -d dist
+          if [[ ! -f dist/index.html ]]; then
+            echo "::error::Extracted release archive is missing dist/index.html" >&2
+            exit 1
+          fi
+
+      - name: Configure AWS credentials via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Sync verified archive to S3 and invalidate CloudFront
+        shell: bash
+        env:
+          AWS_CLOUDFRONT_DISTRIBUTION_ID: ${{ vars.AWS_CLOUDFRONT_DISTRIBUTION_ID }}
+          AWS_S3_BUCKET: ${{ vars.AWS_S3_BUCKET }}
+          INPUT_REASON: ${{ inputs.reason }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          archive="go2rtc-chromecast-${INPUT_TAG}.zip"
+
+          if [[ -d dist/assets ]]; then
+            aws s3 sync dist/assets "s3://${AWS_S3_BUCKET}/assets" \
+              --delete \
+              --cache-control "public, max-age=31536000, immutable"
+          fi
+          aws s3 sync dist "s3://${AWS_S3_BUCKET}" \
+            --delete \
+            --exclude "assets/*" \
+            --exclude "_headers" \
+            --exclude "CNAME" \
+            --cache-control "no-cache"
+
+          invalidation_id="$(aws cloudfront create-invalidation \
+            --distribution-id "${AWS_CLOUDFRONT_DISTRIBUTION_ID}" \
+            --paths "/" "/index.html" "/setup" "/setup/" "/setup.html" \
+            --query "Invalidation.Id" \
+            --output text)"
+
+          {
+            echo "### Cast Receiver Emergency Rollback"
+            echo ""
+            echo "- **Target release tag**: \`${INPUT_TAG}\`"
+            echo "- **Verified archive**: \`${archive}\` (SHA-256 verified against \`SHA256SUMS.txt\`)"
+            echo "- **CloudFront invalidation**: \`${invalidation_id}\`"
+            echo "- **Triggered by**: \`${GITHUB_ACTOR}\`"
+            echo "- **Reason**: ${INPUT_REASON}"
+          } >> "${GITHUB_STEP_SUMMARY}"

@@ -81,7 +81,6 @@ src/
 ├── img/
 │   └── logo.svg             # Lightweight vector SVG branding asset
 ├── public/
-│   ├── CNAME                # GitHub Pages custom domain (go2rtc-cast.tinkernorth.com)
 │   └── favicon.ico          # Static favicon copied verbatim to dist/
 ├── index.html               # Receiver page: explicit https:// CAF SDK script, zero external font imports
 └── setup.html               # Hosted setup & stream tester companion page (/setup.html)
